@@ -49,6 +49,7 @@
     const base = cfg.url.replace(/\/$/, '') + '/rest/v1/island_docs';
     const hdr = { apikey: cfg.key, 'Content-Type': 'application/json' };
     if (/^eyJ/.test(cfg.key)) hdr.Authorization = 'Bearer ' + cfg.key; // legacy anon key is a JWT; new publishable keys go in apikey only
+    if (cfg.family) hdr['x-family-key'] = cfg.family; // family pass: the database only answers requests that carry it
     const enc = encodeURIComponent;
     const rid = () => Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
     const snapOf = rows => ({ docs: rows.map(r => ({ id: r.id, exists: true, data: () => r.data })), empty: !rows.length, size: rows.length });

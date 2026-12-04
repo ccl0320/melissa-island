@@ -34,7 +34,7 @@
 
   <div class="card">
     <label for="cfg">貼上連線設定</label>
-    <textarea id="cfg" placeholder="Firebase：貼上 firebaseConfig 的整段 { apiKey: ..., projectId: ... }&#10;Supabase：貼上整個設定連結，或第一行貼 Project URL、第二行貼 key"></textarea>
+    <textarea id="cfg" placeholder="Firebase：貼上 firebaseConfig 的整段 { apiKey: ..., projectId: ... }&#10;Supabase：貼上整個設定連結，或第一行貼 Project URL、第二行貼 key、第三行貼家庭通行碼（fam_ 開頭）"></textarea>
     <div class="row">
       <button id="save">儲存並測試</button>
       <button id="clear" class="ghost">清除這台裝置的設定</button>
@@ -87,13 +87,14 @@ function parse(text) {
   const parts = text.split(/\s+/);
   const url = parts.find(p => /^https:\/\/.+supabase\.co/.test(p));
   const key = parts.find(p => /^eyJ|^sb_publishable_/.test(p));
+  const family = parts.find(p => /^fam_[A-Za-z0-9]{12,}$/.test(p));
   if (!url || !key) throw new Error('看不懂這段設定');
-  return { type: 'supabase', url, key };
+  return family ? { type: 'supabase', url, key, family } : { type: 'supabase', url, key };
 }
 
 async function test(cfg) {
   if (cfg.type === 'supabase') {
-    const r = await fetch(cfg.url.replace(/\/$/, '') + '/rest/v1/island_docs?select=path&col=eq.profiles', { headers: /^eyJ/.test(cfg.key) ? { apikey: cfg.key, Authorization: 'Bearer ' + cfg.key } : { apikey: cfg.key } });
+    const r = await fetch(cfg.url.replace(/\/$/, '') + '/rest/v1/island_docs?select=path&col=eq.profiles', { headers: Object.assign(/^eyJ/.test(cfg.key) ? { apikey: cfg.key, Authorization: 'Bearer ' + cfg.key } : { apikey: cfg.key }, cfg.family ? { 'x-family-key': cfg.family } : {}) });
     if (!r.ok) throw new Error('Supabase 回應 ' + r.status);
     return (await r.json()).length;
   }
@@ -121,6 +122,7 @@ $('#copy').onclick = () => { if ($('#link').value) navigator.clipboard.writeText
 function rest(cfg) {
   const h = { apikey: cfg.key, 'Content-Type': 'application/json' };
   if (/^eyJ/.test(cfg.key)) h.Authorization = 'Bearer ' + cfg.key;
+  if (cfg.family) h['x-family-key'] = cfg.family;
   return [cfg.url.replace(/\/$/, '') + '/rest/v1/island_docs', h];
 }
 const bmsg = (t, c = '') => { $('#bstatus').textContent = t; $('#bstatus').className = c; };
